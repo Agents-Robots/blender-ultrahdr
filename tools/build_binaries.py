@@ -96,9 +96,18 @@ def run(argv, cwd=None, env=None) -> None:
 
 
 def capture(argv, cwd=None) -> str:
-    proc = subprocess.run(
-        argv, cwd=cwd, capture_output=True, text=True, errors="replace"
-    )
+    """Run a command for its output, returning '' if it cannot be launched.
+
+    Callers use this for optional inspection tools (otool, ldd, dumpbin,
+    vswhere); a missing one should degrade to "no information", not crash the
+    build with FileNotFoundError.
+    """
+    try:
+        proc = subprocess.run(
+            argv, cwd=cwd, capture_output=True, text=True, errors="replace"
+        )
+    except OSError:
+        return ""
     return (proc.stdout or "") + (proc.stderr or "")
 
 
@@ -267,6 +276,33 @@ def build_linux(src_dir: Path, work: Path, jobs: int) -> Path:
     return merged
 
 
+def _vs_installation_path() -> Path | None:
+    """Root of the newest Visual Studio install carrying the C++ toolset."""
+    vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / (
+        "Microsoft Visual Studio/Installer/vswhere.exe"
+    )
+    if not vswhere.is_file():
+        return None
+    out = capture([
+        str(vswhere), "-latest", "-products", "*",
+        "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        "-property", "installationPath",
+    ]).strip()
+    return Path(out) if out and Path(out).is_dir() else None
+
+
+def _find_dumpbin() -> str | None:
+    """Locate dumpbin.exe, which lives in the MSVC toolset rather than on PATH."""
+    on_path = shutil.which("dumpbin")
+    if on_path:
+        return on_path
+    root = _vs_installation_path()
+    if root is None:
+        return None
+    matches = sorted(root.glob("VC/Tools/MSVC/*/bin/Host*/*/dumpbin.exe"))
+    return str(matches[-1]) if matches else None
+
+
 def _describe_visual_studio() -> str:
     """Report the installed Visual Studio, for legible logs when configure fails."""
     vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / (
@@ -341,16 +377,24 @@ def check_self_contained(binary: Path) -> None:
             if soname and soname not in ALLOWED_LINUX_SONAMES:
                 offenders.append(soname)
     elif system == "Windows":
-        out = capture(["dumpbin", "/dependents", str(binary)])
-        if not out.strip():
-            log("dumpbin unavailable, skipping dependency check")
+        # dumpbin ships inside the MSVC toolset, not on the default PATH, so it
+        # is only reachable from a developer shell unless we go and find it.
+        dumpbin = _find_dumpbin()
+        if dumpbin is None:
+            log(
+                "WARNING: dumpbin not found, cannot confirm the binary is "
+                "self-contained. Install the Visual Studio C++ workload, or run "
+                "from a developer command prompt, to enable this check."
+            )
             return
-        for line in out.splitlines():
+        for line in capture([dumpbin, "/dependents", str(binary)]).splitlines():
             dll = line.strip()
-            if dll.lower().endswith(".dll"):
-                lowered = dll.lower()
-                if lowered.startswith(("msvcp", "vcruntime", "libjpeg", "uhdr")):
-                    offenders.append(dll)
+            lowered = dll.lower()
+            # A static CRT build should import nothing but system DLLs.
+            if lowered.endswith(".dll") and lowered.startswith(
+                ("msvcp", "vcruntime", "msvcr", "libjpeg", "jpeg", "uhdr", "libheif")
+            ):
+                offenders.append(dll)
 
     if offenders:
         raise BuildError(
