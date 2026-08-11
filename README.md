@@ -147,6 +147,11 @@ pixel-plumbing bugs that are invisible in a normal-looking image: a missing
 vertical flip (Blender's buffer is bottom-up, libultrahdr's is top-down) and
 swapped fields in the RGBA1010102 packing. Exits non-zero on failure.
 
+The test renders with Cycles on CPU on purpose. EEVEE needs a GPU context, and
+on a headless machine without `libEGL` it does not fail gracefully — it aborts
+the entire Blender process. Which engine produced the pixels is irrelevant to
+the exporter, so the test stays runnable on a bare CI runner or render server.
+
 To verify a file by hand:
 
 ```sh

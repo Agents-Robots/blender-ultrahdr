@@ -73,7 +73,16 @@ def build_scene(width=160, height=120):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
-    scene.render.engine = "BLENDER_EEVEE"
+    # Cycles on CPU, deliberately: the export pipeline does not care which engine
+    # produced the pixels, and EEVEE needs a GPU context. On a headless machine
+    # without libEGL -- a bare CI runner, a render server -- EEVEE aborts the
+    # whole process with "Couldn't open libEGL.so.1", taking the test with it.
+    scene.render.engine = "CYCLES"
+    if hasattr(scene, "cycles"):
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = 16
+        scene.cycles.use_denoising = False
+
     scene.render.resolution_x = width
     scene.render.resolution_y = height
     scene.render.resolution_percentage = 100
