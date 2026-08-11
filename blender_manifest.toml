@@ -29,6 +29,7 @@ paths_exclude_pattern = [
   ".github/",
   ".gitignore",
   "*.zip",
+  "*.tar.*",
   "build/",
   "dist/",
   "tools/",

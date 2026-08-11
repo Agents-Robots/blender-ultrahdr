@@ -109,9 +109,12 @@ jobs:
         run: |
           set -eux
           url="https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          curl -fsSL "$url" -o blender.tar.xz
+          # Into RUNNER_TEMP, never the workspace: the workspace is the
+          # extension source directory, and a 367 MB tarball sitting in it ends
+          # up inside the packaged .zip.
+          curl -fsSL "$url" -o "$RUNNER_TEMP/blender.tar.xz"
           mkdir -p "$HOME/blender"
-          tar -xf blender.tar.xz -C "$HOME/blender" --strip-components=1
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/blender" --strip-components=1
           echo "BLENDER=$HOME/blender/blender" >> "$GITHUB_ENV"
 
       - name: Headless smoke test

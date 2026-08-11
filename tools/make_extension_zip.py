@@ -50,8 +50,42 @@ BLENDER_CANDIDATE_GLOBS = [
 ]
 
 
+# Four ultrahdr_app binaries plus a little Python. Anything near this ceiling
+# means something unintended got swept into the package -- a build tree, a
+# downloaded toolchain, a Blender tarball sitting in the workspace.
+DEFAULT_MAX_SIZE_MB = 64
+
+
 def log(message: str) -> None:
     print(f"[package] {message}", flush=True)
+
+
+def inspect_package(zip_path: Path, max_size_mb: float) -> None:
+    """Report what dominates the package, and refuse to ship an implausible one.
+
+    Blender's builder honours paths_exclude_pattern, but only for patterns that
+    were actually anticipated; a stray large file in the source directory is
+    packaged without complaint. Size is the one symptom that catches all of
+    those at once.
+    """
+    with zipfile.ZipFile(zip_path) as archive:
+        entries = sorted(
+            archive.infolist(), key=lambda i: i.file_size, reverse=True
+        )
+    total_mb = zip_path.stat().st_size / (1024 * 1024)
+
+    log(f"{zip_path.name}: {total_mb:.1f} MB, {len(entries)} entries")
+    for info in entries[:5]:
+        log(f"    {info.file_size / (1024 * 1024):>8.1f} MB  {info.filename}")
+
+    if total_mb > max_size_mb:
+        raise SystemExit(
+            f"error: {zip_path.name} is {total_mb:.1f} MB, over the "
+            f"{max_size_mb:.0f} MB sanity limit.\n"
+            "Something unintended is being packaged - check the largest entries "
+            "above against [build] paths_exclude_pattern in blender_manifest.toml.\n"
+            "Pass --max-size-mb to raise the limit if the growth is genuine."
+        )
 
 
 def read_manifest() -> dict:
@@ -234,6 +268,10 @@ def main() -> int:
         "--no-blender", action="store_true",
         help="always use the fallback zip writer",
     )
+    parser.add_argument(
+        "--max-size-mb", type=float, default=DEFAULT_MAX_SIZE_MB,
+        help=f"fail if the package exceeds this size (default: {DEFAULT_MAX_SIZE_MB} MB)",
+    )
     args = parser.parse_args()
 
     manifest = read_manifest()
@@ -256,7 +294,7 @@ def main() -> int:
         packages = build_with_zipfile(manifest, args.output_dir)
 
     for package in packages:
-        log(f"built {package} ({package.stat().st_size / 1024:.0f} KB)")
+        inspect_package(package, args.max_size_mb)
     return 0
 
 
