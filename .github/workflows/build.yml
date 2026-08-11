@@ -11,6 +11,12 @@ env:
   BLENDER_VERSION: "5.2.0"
   BLENDER_SERIES: "5.2"
 
+# Read-only by default; the packaging job elevates itself just enough to publish
+# a release. Without this the release step 403s with "Resource not accessible by
+# integration", because GITHUB_TOKEN now defaults to read-only.
+permissions:
+  contents: read
+
 jobs:
   # ---------------------------------------------------------------------
   # One ultrahdr_app per platform. Each job verifies its own binary is
@@ -78,6 +84,8 @@ jobs:
     name: Test and package
     needs: binaries
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create the release and upload the .zip to it
     steps:
       - uses: actions/checkout@v4
 
