@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "ultrahdr_jpeg_export"
-version = "1.0.2"
+version = "1.0.3"
 name = "UltraHDR JPEG Export"
 tagline = "Export renders as Ultra HDR gain-map JPEG files"
 maintainer = "Christian Gloor <chgloor@gmail.com>"
