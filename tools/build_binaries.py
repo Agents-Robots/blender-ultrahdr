@@ -222,8 +222,35 @@ def build_macos(src_dir: Path, work: Path, jobs: int) -> Path:
     return merged
 
 
+def _require_static_libc() -> None:
+    """Fail early and legibly when static glibc is missing.
+
+    With BUILD_SHARED_LIBS=OFF, libultrahdr adds -static to ultrahdr_app itself
+    (CMakeLists.txt: UHDR_ENABLE_STATIC_LINKING). That is exactly what we want --
+    a fully static binary has no glibc version floor, so it runs on any distro --
+    but it needs static glibc, which most distributions ship as a separate
+    package. libultrahdr sets that variable with a plain set() rather than an
+    option(), so -D cannot switch it off; installing the package is the only
+    route. Without this check the build dies several minutes in with an opaque
+    "cannot find -lc".
+    """
+    compiler = os.environ.get("CXX", "c++")
+    found = capture([compiler, "-print-file-name=libc.a"]).strip()
+    if os.path.isabs(found) and os.path.isfile(found):
+        log(f"static libc: {found}")
+        return
+    raise BuildError(
+        "static glibc not found, but libultrahdr links ultrahdr_app with -static.\n"
+        "Install it, then retry:\n"
+        "    dnf install glibc-static     # RHEL / AlmaLinux / Rocky / Fedora\n"
+        "    apt install libc6-dev        # Debian / Ubuntu\n"
+        "    pacman -S glibc              # Arch"
+    )
+
+
 def build_linux(src_dir: Path, work: Path, jobs: int) -> Path:
-    """Build with the C++ runtime linked in so old distros can run it too."""
+    """Build a fully static binary so any distro can run it."""
+    _require_static_libc()
     built = build_one(
         src_dir,
         work / "build",
@@ -240,14 +267,36 @@ def build_linux(src_dir: Path, work: Path, jobs: int) -> Path:
     return merged
 
 
+def _describe_visual_studio() -> str:
+    """Report the installed Visual Studio, for legible logs when configure fails."""
+    vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / (
+        "Microsoft Visual Studio/Installer/vswhere.exe"
+    )
+    if not vswhere.is_file():
+        return "vswhere not found"
+    out = capture([
+        str(vswhere), "-latest", "-products", "*",
+        "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        "-property", "catalog_productDisplayVersion",
+    ]).strip()
+    return out or "no instance with the C++ toolset found"
+
+
 def build_windows(src_dir: Path, work: Path, jobs: int) -> Path:
-    """Build against the static CRT so no VC++ redistributable is needed."""
+    """Build against the static CRT so no VC++ redistributable is needed.
+
+    The generator is deliberately left unset. CMake picks its default by asking
+    the Visual Studio Setup API what is actually installed, which is exactly the
+    answer we want; naming a version instead ("Visual Studio 17 2022") breaks
+    the moment the build machine -- or a CI runner image -- moves to a newer
+    Visual Studio, with "could not find any instance of Visual Studio".
+    """
     arch = "ARM64" if platform.machine().lower() == "arm64" else "x64"
+    log(f"visual studio: {_describe_visual_studio()}")
     built = build_one(
         src_dir,
         work / "build",
         [
-            "-G", "Visual Studio 17 2022",
             "-A", arch,
             "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW",
             "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
@@ -281,10 +330,15 @@ def check_self_contained(binary: Path) -> None:
     elif system == "Linux":
         for line in capture(["ldd", str(binary)]).splitlines():
             line = line.strip()
-            if not line or "statically linked" in line:
+            # A fully static binary reports "not a dynamic executable"; older
+            # ldd says "statically linked". Either way there is nothing to check.
+            if not line or "statically linked" in line or "not a dynamic" in line:
                 continue
-            soname = line.split(" ")[0]
-            if soname not in ALLOWED_LINUX_SONAMES:
+            # Two shapes here: "libc.so.6 => /lib64/libc.so.6 (0x...)" and, for
+            # the dynamic loader and the vDSO, a bare "/lib64/ld-linux-x86-64.so.2
+            # (0x...)" with no arrow. Compare basenames so both forms match.
+            soname = os.path.basename(line.split("=>")[0].strip().split(" ")[0])
+            if soname and soname not in ALLOWED_LINUX_SONAMES:
                 offenders.append(soname)
     elif system == "Windows":
         out = capture(["dumpbin", "/dependents", str(binary)])

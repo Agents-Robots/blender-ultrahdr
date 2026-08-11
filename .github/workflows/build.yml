@@ -41,10 +41,19 @@ jobs:
       - uses: actions/checkout@v4
 
       # The manylinux images are deliberately minimal; everything else already
-      # has cmake and a toolchain.
+      # has cmake and a toolchain. Their default /usr/bin/python3 is the distro's
+      # 3.6, which cannot even parse the build script, so put one of the bundled
+      # modern interpreters ahead of it on PATH.
       - name: Install build tools (manylinux)
         if: startsWith(matrix.name, 'linux')
-        run: dnf install -y cmake ninja-build git
+        run: |
+          set -eux
+          # glibc-static: libultrahdr links ultrahdr_app with -static when
+          # BUILD_SHARED_LIBS=OFF, and manylinux does not ship static glibc.
+          dnf install -y cmake ninja-build git glibc-static
+          newest_python=$(ls -d /opt/python/cp3*/bin | sort -V | tail -1)
+          echo "$newest_python" >> "$GITHUB_PATH"
+          "$newest_python/python3" --version
 
       - name: Build
         run: python3 tools/build_binaries.py --jobs 4

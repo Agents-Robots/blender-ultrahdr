@@ -88,8 +88,10 @@ to inherit, so the base image is graded through sRGB and the operator says so.
 
 ## Building the binaries
 
-Prerequisites: `git`, `cmake` 3.15+, and a C++ toolchain (Xcode Command Line
-Tools / GCC or Clang / Visual Studio 2022). `ninja` is used if present.
+Prerequisites: Python 3.8+, `git`, `cmake` 3.15+, and a C++ toolchain (Xcode
+Command Line Tools / GCC or Clang / Visual Studio with the C++ workload).
+`ninja` is used if present. On Windows the CMake generator is left unset so it
+follows whichever Visual Studio is actually installed.
 
 ```sh
 python3 tools/build_binaries.py          # build for this machine
@@ -109,9 +111,13 @@ Platform specifics the script handles for you:
   binary, then re-signs it. This matters: `lipo` and `strip` discard the
   linker's ad-hoc signature, and arm64 macOS refuses to execute an unsigned
   binary — the add-on would die with an opaque `Killed: 9`.
-- **Linux** links the C++ runtime statically; CI builds inside a `manylinux`
-  container so the glibc floor is low enough for older distros.
-- **Windows** uses the static CRT, so no VC++ redistributable is needed.
+- **Linux** produces a *fully* static binary — libultrahdr links `ultrahdr_app`
+  with `-static` whenever `BUILD_SHARED_LIBS=OFF` — so there is no glibc version
+  floor at all. This needs static glibc (`glibc-static` on RHEL-family,
+  `libc6-dev` on Debian/Ubuntu); the build script checks for it up front rather
+  than letting the link fail with `cannot find -lc`.
+- **Windows** uses the static CRT, so no VC++ redistributable is needed. The
+  CMake generator is intentionally not pinned to a Visual Studio version.
 
 To produce a package covering every platform, let CI do it
 ([.github/workflows/build.yml](.github/workflows/build.yml)) — it runs the
