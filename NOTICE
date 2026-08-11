@@ -1,0 +1,48 @@
+UltraHDR JPEG Export — Blender extension
+Copyright (C) 2026 Christian Gloor
+
+This add-on's own Python source is licensed under the GNU General Public
+License version 3 or later. See LICENSE.
+
+
+================================================================================
+Bundled third-party binaries (bin/)
+================================================================================
+
+The files under bin/ are compiled from third-party sources by
+tools/build_binaries.py. They are not part of this add-on's own source code and
+retain their upstream licenses.
+
+--------------------------------------------------------------------------------
+libultrahdr — https://github.com/google/libultrahdr
+Pinned version: v2.0.1
+--------------------------------------------------------------------------------
+
+Copyright 2022 The Android Open Source Project
+
+Distributed under the terms of both the Apache License, Version 2.0 and the MIT
+license, at the recipient's option.
+
+    Apache-2.0: http://www.apache.org/licenses/LICENSE-2.0
+    MIT:        https://opensource.org/licenses/MIT
+
+The bundled `ultrahdr_app` executable is built from libultrahdr's
+examples/ultrahdr_app.cpp with no source modifications.
+
+--------------------------------------------------------------------------------
+libjpeg-turbo — https://github.com/libjpeg-turbo/libjpeg-turbo
+--------------------------------------------------------------------------------
+
+Statically linked into `ultrahdr_app` by libultrahdr's -DUHDR_BUILD_DEPS=ON.
+
+Licensed under a combination of the IJG (Independent JPEG Group) License, the
+three-clause BSD License and the zlib License. See the upstream LICENSE.md.
+
+
+================================================================================
+GPL compatibility
+================================================================================
+
+Apache-2.0, MIT, BSD-3-Clause, IJG and zlib are all compatible with
+GPL-3.0-or-later. `ultrahdr_app` is invoked as a separate process via
+subprocess, not linked into Blender.

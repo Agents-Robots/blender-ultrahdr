@@ -1,0 +1,37 @@
+schema_version = "1.0.0"
+
+id = "ultrahdr_jpeg_export"
+version = "1.0.2"
+name = "UltraHDR JPEG Export"
+tagline = "Export renders as Ultra HDR gain-map JPEG files"
+maintainer = "Christian Gloor <chgloor@gmail.com>"
+type = "add-on"
+
+tags = ["Render", "Import-Export"]
+
+blender_version_min = "5.0.0"
+
+license = [
+  "SPDX:GPL-3.0-or-later",
+]
+
+copyright = [
+  "2026 Christian Gloor",
+]
+
+[permissions]
+files = "Write UltraHDR JPEG and temporary image files"
+
+[build]
+paths_exclude_pattern = [
+  "__pycache__/",
+  ".git/",
+  ".github/",
+  ".gitignore",
+  "*.zip",
+  "build/",
+  "dist/",
+  "tools/",
+  "tests/",
+  "*.md",
+]

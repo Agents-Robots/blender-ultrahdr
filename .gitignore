@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+
+# Produced by tools/build_binaries.py
+/build/
+# Produced by tools/make_extension_zip.py
+/dist/
+*.zip
+
+# Compiled binaries are build artifacts, fetched from CI releases.
+# Remove these two lines if you prefer to commit them.
+/bin/*/ultrahdr_app
+/bin/*/ultrahdr_app.exe
+
+.DS_Store
