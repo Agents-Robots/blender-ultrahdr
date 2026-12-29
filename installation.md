@@ -19,17 +19,18 @@ This is an extension, not a legacy add-on — install the **zip**, not a loose
 ## Export a render
 
 1. Render the scene (**F12**).
-2. Go to **Render Properties** (the camera icon) and expand **Export UltraHDR**.
-3. Set the output directory and file name, pick an **HDR View**
+2. In the render window, choose **Image ▸ Save as UltraHDR…**. The same button is
+   in **Render Properties ▸ UltraHDR**.
+3. Pick a folder and file name. In the sidebar, pick an **HDR View**
    (`AgX - HDR 1000 nits` matches Blender's default look), and adjust quality if
    you want.
-4. Click **Export UltraHDR JPEG**.
+4. Click **Save as UltraHDR**.
 
 ## Export any image
 
-Open an image in the **Image Editor**, press **N** for the sidebar, and use
-**Image ▸ Export UltraHDR**. This works on loaded `.exr` files, so you can
-convert existing renders without re-rendering.
+Open an image in the **Image Editor** and choose **Image ▸ Save as UltraHDR…**.
+This works on loaded `.exr` files, so you can convert existing renders without
+re-rendering.
 
 ## Troubleshooting
 

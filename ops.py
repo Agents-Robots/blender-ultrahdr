@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The export operator."""
+"""The save dialog and the scripting export operator."""
 
 import os
 import shutil
@@ -10,10 +10,12 @@ import tempfile
 import bpy
 from bpy.props import StringProperty
 from bpy.types import Operator
+from bpy_extras.io_utils import ExportHelper
 
-from . import encoder, pipeline, prefs
+from . import encoder, pipeline, prefs, props
 
 RENDER_RESULT = "Render Result"
+DEFAULT_NAME = "render_ultrahdr"
 
 
 def find_image(context, name=""):
@@ -50,30 +52,46 @@ def image_is_exportable(image):
     return True, ""
 
 
-class UHDR_OT_export(Operator):
-    """Export this image as an Ultra HDR gain-map JPEG"""
+def with_jpg_extension(path):
+    """``path`` ending in .jpg, replacing any other image extension."""
+    stem, ext = os.path.splitext(path)
+    if ext.lower() in {".jpg", ".jpeg"}:
+        return path
+    if ext.lower() in bpy.path.extensions_image:
+        return stem + ".jpg"
+    return path + ".jpg"
 
-    bl_idname = "uhdr.export"
-    bl_label = "Export UltraHDR JPEG"
-    bl_options = {"REGISTER"}
 
-    image_name: StringProperty(
-        name="Image",
-        description="Name of the image datablock to export. Empty means the "
-                    "Image Editor's active image, or the render result",
-        default="",
-        options={"SKIP_SAVE"},
-    )
+def default_directory(context, image):
+    """Where the save dialog opens the first time."""
+    if image.type != "RENDER_RESULT" and image.filepath:
+        return os.path.dirname(
+            encoder.bpy_abspath(bpy.path.abspath(image.filepath, library=image.library))
+        )
+    path = context.scene.uhdr_settings.output_path
+    if path.startswith("//") and not bpy.data.filepath:
+        return os.path.expanduser("~")        # unsaved .blend: // means nothing yet
+    return encoder.bpy_abspath(path)
 
-    @classmethod
-    def poll(cls, context):
-        return context.scene is not None
 
-    def execute(self, context):
+def default_file_name(context, image):
+    """The name the save dialog suggests, never that of the source image."""
+    if image.type == "RENDER_RESULT":
+        name = context.scene.uhdr_settings.file_name.strip() or DEFAULT_NAME
+        return with_jpg_extension(name)
+    source = bpy.path.basename(image.filepath) or image.name
+    stem = os.path.splitext(source)[0]
+    return bpy.path.clean_name(stem) + "_ultrahdr.jpg"
+
+
+class _ExportBase:
+    """What the save dialog and the scripting operator have in common."""
+
+    def export(self, context, image, out_path):
+        """Encode ``image`` to ``out_path``, reporting problems on the operator."""
         scene = context.scene
         settings = scene.uhdr_settings
 
-        image = find_image(context, self.image_name)
         ok, reason = image_is_exportable(image)
         if not ok:
             self.report({"ERROR"}, reason)
@@ -85,14 +103,8 @@ class UHDR_OT_export(Operator):
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
 
-        out_dir = encoder.bpy_abspath(settings.output_path)
-        name = (settings.file_name or "render_ultrahdr").strip()
-        if name.lower().endswith((".jpg", ".jpeg")):
-            name = os.path.splitext(name)[0]
-        out_path = os.path.join(out_dir, name + ".jpg")
-
         try:
-            os.makedirs(out_dir, exist_ok=True)
+            os.makedirs(os.path.dirname(out_path), exist_ok=True)
         except OSError as exc:
             self.report({"ERROR"}, f"Cannot create output directory: {exc}")
             return {"CANCELLED"}
@@ -189,6 +201,92 @@ class UHDR_OT_export(Operator):
         )
 
 
+class UHDR_OT_save_as(_ExportBase, Operator, ExportHelper):
+    """Save this image as an Ultra HDR gain-map JPEG"""
+
+    bl_idname = "uhdr.save_as"
+    bl_label = "Save as UltraHDR"
+    bl_options = {"REGISTER"}
+
+    filename_ext = ".jpg"
+    filter_glob: StringProperty(default="*.jpg;*.jpeg", options={"HIDDEN"})
+
+    image_name: StringProperty(
+        name="Image",
+        description="Name of the image datablock to save. Empty means the "
+                    "Image Editor's active image, or the render result",
+        default="",
+        options={"HIDDEN", "SKIP_SAVE"},
+    )
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene is not None
+
+    def invoke(self, context, event):
+        image = find_image(context, self.image_name)
+        ok, reason = image_is_exportable(image)
+        if not ok:
+            self.report({"ERROR"}, reason)
+            return {"CANCELLED"}
+
+        # Once the dialog is open the active editor is the file browser, so the
+        # Image Editor's image has to be pinned down now.
+        self.image_name = image.name
+        # Blender restores filepath from the previous save in this session.
+        directory = os.path.dirname(self.filepath) or default_directory(context, image)
+        self.filepath = os.path.join(directory, default_file_name(context, image))
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def check(self, _context):
+        path = with_jpg_extension(self.filepath)
+        if path == self.filepath or not os.path.basename(self.filepath):
+            return False
+        self.filepath = path
+        return True
+
+    def draw(self, context):
+        props.draw_settings(self.layout, context.scene.uhdr_settings)
+
+    def execute(self, context):
+        if not os.path.basename(self.filepath):
+            self.report({"ERROR"}, "No file name given")
+            return {"CANCELLED"}
+        out_path = with_jpg_extension(encoder.bpy_abspath(self.filepath))
+        return self.export(context, find_image(context, self.image_name), out_path)
+
+
+class UHDR_OT_export(_ExportBase, Operator):
+    """Export to the directory and file name in the scene settings, for scripts"""
+
+    bl_idname = "uhdr.export"
+    bl_label = "Export UltraHDR JPEG"
+    bl_options = {"REGISTER"}
+
+    image_name: StringProperty(
+        name="Image",
+        description="Name of the image datablock to export. Empty means the "
+                    "Image Editor's active image, or the render result",
+        default="",
+        options={"SKIP_SAVE"},
+    )
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene is not None
+
+    def execute(self, context):
+        settings = context.scene.uhdr_settings
+        name = (settings.file_name or DEFAULT_NAME).strip()
+        if name.lower().endswith((".jpg", ".jpeg")):
+            name = os.path.splitext(name)[0]
+        out_path = os.path.join(
+            encoder.bpy_abspath(settings.output_path), name + ".jpg"
+        )
+        return self.export(context, find_image(context, self.image_name), out_path)
+
+
 def _open_externally(path):
     try:
         if sys.platform == "darwin":
@@ -201,7 +299,7 @@ def _open_externally(path):
         pass
 
 
-classes = (UHDR_OT_export,)
+classes = (UHDR_OT_save_as, UHDR_OT_export)
 
 
 def register():

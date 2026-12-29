@@ -75,13 +75,15 @@ class UHDRExportSettings(PropertyGroup):
 
     output_path: StringProperty(
         name="Output Directory",
-        description="Directory the UltraHDR JPEG is written to",
+        description="Directory uhdr.export writes to, and where the save dialog "
+                    "first opens for a render",
         default="//",
         subtype="DIR_PATH",
     )
     file_name: StringProperty(
         name="File Name",
-        description="Base file name, without the .jpg extension",
+        description="File name uhdr.export writes, and the save dialog suggests for "
+                    "a render, without the .jpg extension",
         default="render_ultrahdr",
     )
 
@@ -140,6 +142,33 @@ class UHDRExportSettings(PropertyGroup):
         if self.hdr_view == "CUSTOM":
             return self.hdr_view_custom.strip()
         return self.hdr_view
+
+
+def draw_settings(layout, settings):
+    """Draw the export settings. Shared by the save dialog and the panel."""
+    layout.use_property_split = True
+    layout.use_property_decorate = False
+
+    layout.prop(settings, "mode")
+    if settings.mode == "BLENDER":
+        col = layout.column(align=True)
+        col.prop(settings, "hdr_view")
+        if settings.hdr_view == "CUSTOM":
+            col.prop(settings, "hdr_view_custom", text="Name")
+    else:
+        layout.prop(settings, "linear_sdr_white")
+
+    col = layout.column(align=True)
+    col.prop(settings, "sdr_quality")
+
+    # Short labels under a heading: the dialog's sidebar cuts long ones off.
+    layout.label(text="Gain Map")
+    col = layout.column(align=True)
+    col.prop(settings, "gainmap_quality", text="Quality")
+    col.prop(settings, "gainmap_downsample", text="Downsample")
+    col.prop(settings, "multi_channel_gainmap", text="Multi-Channel")
+
+    layout.prop(settings, "open_after_export")
 
 
 classes = (UHDRExportSettings,)
