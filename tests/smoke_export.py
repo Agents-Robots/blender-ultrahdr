@@ -318,6 +318,35 @@ def test_loaded_image(scene, out_dir):
         bpy.data.images.remove(loaded)
 
 
+def test_save_dialog(scene, out_dir):
+    """The operator behind Image > Save as UltraHDR, as the file browser runs it."""
+    ops = addon.ops
+
+    target = os.path.join(out_dir, "dialog", "shot.jpg")
+    result = bpy.ops.uhdr.save_as(filepath=target, image_name="Render Result")
+    check("FINISHED" in result, f"saves to the chosen path: {result}")
+    check(os.path.isfile(target), "output file exists, in a new directory")
+
+    for name, expected in (
+        ("a.jpg", "a.jpg"), ("a.JPEG", "a.JPEG"), ("a.png", "a.jpg"),
+        ("a", "a.jpg"), ("shot.0001", "shot.0001.jpg"),
+    ):
+        got = ops.with_jpg_extension(name)
+        check(got == expected, f"file name {name} is saved as {got}")
+
+    source = os.path.join(out_dir, "photo.jpg")
+    image = bpy.data.images.new("Photo", 8, 8)
+    try:
+        image.filepath = source
+        name = ops.default_file_name(bpy.context, image)
+        check(name == "photo_ultrahdr.jpg",
+              f"suggested name does not overwrite the source image (got {name})")
+        check(ops.default_directory(bpy.context, image) == out_dir,
+              "dialog opens in the source image's directory")
+    finally:
+        bpy.data.images.remove(image)
+
+
 def main():
     encoder = addon.encoder
 
@@ -369,6 +398,9 @@ def main():
 
     print("\n== image loaded from disk ==")
     test_loaded_image(scene, out_dir)
+
+    print("\n== save dialog ==")
+    test_save_dialog(scene, out_dir)
 
     print("\n== scene on an HDR display (regression) ==")
     test_hdr_scene_display(scene, out_dir)

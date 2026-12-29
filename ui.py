@@ -1,57 +1,32 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Panels in Render Properties and the Image Editor sidebar."""
+"""The Image menu entry and the Render Properties panel."""
 
 import bpy
 from bpy.types import Panel
 
-from .ops import UHDR_OT_export, find_image, image_is_exportable
+from . import props
+from .ops import RENDER_RESULT, UHDR_OT_save_as, find_image, image_is_exportable
 
 
-def draw_export_ui(layout, context, image, image_name=""):
-    settings = context.scene.uhdr_settings
-
-    layout.use_property_split = True
-    layout.use_property_decorate = False
-
-    layout.prop(settings, "mode")
-
-    col = layout.column(align=True)
-    col.prop(settings, "output_path")
-    col.prop(settings, "file_name")
-
-    if settings.mode == "BLENDER":
-        col = layout.column(align=True)
-        col.prop(settings, "hdr_view")
-        if settings.hdr_view == "CUSTOM":
-            col.prop(settings, "hdr_view_custom", text="Name")
-    else:
-        layout.prop(settings, "linear_sdr_white")
-
-    col = layout.column(align=True)
-    col.prop(settings, "sdr_quality")
-    col.prop(settings, "gainmap_quality")
-    col.prop(settings, "gainmap_downsample")
-    col.prop(settings, "multi_channel_gainmap")
-
-    layout.prop(settings, "open_after_export")
-
-    layout.separator()
-
-    ok, reason = image_is_exportable(image)
-    if not ok:
-        layout.label(text=reason, icon="INFO")
-    else:
-        layout.label(text=f"{image.name}  —  {image.size[0]} x {image.size[1]}")
-
+def draw_save_as(layout, image, icon="NONE"):
+    """A button or menu entry that opens the save dialog for ``image``."""
+    ok, _reason = image_is_exportable(image)
     row = layout.row()
     row.enabled = ok
-    row.scale_y = 1.3
-    op = row.operator(UHDR_OT_export.bl_idname, icon="IMAGE_DATA")
-    op.image_name = image_name
+    row.operator_context = "INVOKE_DEFAULT"
+    op = row.operator(UHDR_OT_save_as.bl_idname, text="Save as UltraHDR...", icon=icon)
+    op.image_name = image.name if image is not None else ""
+
+
+def draw_image_menu(self, context):
+    if context.space_data.image is None:
+        return
+    self.layout.separator()
+    draw_save_as(self.layout, find_image(context))
 
 
 class RENDER_PT_uhdr_export(Panel):
-    bl_label = "Export UltraHDR"
+    bl_label = "UltraHDR"
     bl_idname = "RENDER_PT_uhdr_export"
     bl_space_type = "PROPERTIES"
     bl_region_type = "WINDOW"
@@ -59,37 +34,29 @@ class RENDER_PT_uhdr_export(Panel):
     bl_options = {"DEFAULT_CLOSED"}
 
     def draw(self, context):
-        image = bpy.data.images.get("Render Result")
-        # Pin the operator to the render result so it is unambiguous from here.
-        draw_export_ui(self.layout, context, image, image_name="Render Result")
+        layout = self.layout
+        props.draw_settings(layout, context.scene.uhdr_settings)
+        layout.separator()
+
+        image = bpy.data.images.get(RENDER_RESULT)
+        ok, reason = image_is_exportable(image)
+        if not ok:
+            if image is None:
+                reason = "Render the scene first (F12)"
+            layout.label(text=reason, icon="INFO")
+        draw_save_as(layout, image, icon="FILE_TICK")
 
 
-class IMAGE_PT_uhdr_export(Panel):
-    bl_label = "Export UltraHDR"
-    bl_idname = "IMAGE_PT_uhdr_export"
-    bl_space_type = "IMAGE_EDITOR"
-    bl_region_type = "UI"
-    bl_category = "Image"
-    bl_options = {"DEFAULT_CLOSED"}
-
-    @classmethod
-    def poll(cls, context):
-        return context.space_data.image is not None
-
-    def draw(self, context):
-        image = find_image(context)
-        name = image.name if image is not None else ""
-        draw_export_ui(self.layout, context, image, image_name=name)
-
-
-classes = (RENDER_PT_uhdr_export, IMAGE_PT_uhdr_export)
+classes = (RENDER_PT_uhdr_export,)
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
+    bpy.types.IMAGE_MT_image.append(draw_image_menu)
 
 
 def unregister():
+    bpy.types.IMAGE_MT_image.remove(draw_image_menu)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

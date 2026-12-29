@@ -64,9 +64,19 @@ not exist in 4.x.
 
 ## Using it
 
-**Render Properties ▸ Export UltraHDR** exports the current render (F12).
-**Image Editor ▸ N-panel ▸ Image ▸ Export UltraHDR** exports any image
-datablock, so you can convert an existing `.exr` without rendering.
+**Image Editor ▸ Image ▸ Save as UltraHDR…** opens a file browser with the export
+settings in its sidebar. It saves whatever the editor shows: a render, or any
+image, so you can convert an existing `.exr` without rendering.
+
+**Render Properties ▸ UltraHDR** holds the same settings, stored with the scene,
+and a button that opens the same dialog for the current render (F12).
+
+UltraHDR is not in the format list of Blender's own *Save As* because that list
+is fixed and add-ons cannot extend it.
+
+Scripts can call `bpy.ops.uhdr.save_as(filepath=...)`, or `bpy.ops.uhdr.export()`
+to write to the scene's `uhdr_settings.output_path` and `file_name`. Both
+overwrite without asking.
 
 Settings worth knowing:
 
@@ -172,8 +182,8 @@ props.py                scene settings
 prefs.py                add-on preferences, binary override, Check Encoder
 pipeline.py             Blender -> temp SDR JPEG + temp HDR plane
 encoder.py              binary discovery, argv construction, subprocess
-ops.py                  the export operator
-ui.py                   Render Properties and Image Editor panels
+ops.py                  the save dialog and the scripting operator
+ui.py                   Image menu entry and Render Properties panel
 bin/<platform>/         bundled ultrahdr_app
 tools/                  build and packaging scripts (excluded from the zip)
 tests/                  headless test (excluded from the zip)
