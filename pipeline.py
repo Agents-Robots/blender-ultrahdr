@@ -248,7 +248,33 @@ def write_sdr_jpeg(image, scene, path, quality):
 
     if not os.path.isfile(path):
         raise PipelineError(f"Blender did not write the SDR base image: {path}")
+    _repair_icc_numbering(path)
     return device, fell_back
+
+
+def _repair_icc_numbering(path):
+    """Number the ICC profile segments of a JPEG from 1, as the ICC spec requires.
+
+    Blender 5.3.0 labels its profile "part 0 of 1". libultrahdr copies the
+    segment as it is, and macOS ImageIO then refuses the whole file.
+    """
+    with open(path, "rb") as handle:
+        data = bytearray(handle.read())
+
+    signature = b"ICC_PROFILE\0"
+    numbers = []                              # offsets of the sequence numbers
+    pos = 2
+    while pos + 4 <= len(data) and data[pos] == 0xFF and data[pos + 1] != 0xDA:
+        if data[pos + 1] == 0xE2 and data.startswith(signature, pos + 4):
+            numbers.append(pos + 4 + len(signature))
+        pos += 2 + int.from_bytes(data[pos + 2:pos + 4], "big")
+
+    if not any(data[offset] == 0 for offset in numbers):
+        return
+    for offset in numbers:
+        data[offset] += 1
+    with open(path, "wb") as handle:
+        handle.write(data)
 
 
 def _copy_view_settings(src, dst):

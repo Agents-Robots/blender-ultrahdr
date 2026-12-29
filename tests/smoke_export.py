@@ -239,11 +239,17 @@ def jpeg_segments(blob):
         i += 2 + length
 
 
+def split_images(path):
+    """The primary and gain map JPEGs of an exported file, as bytes."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    split = data.find(b"\xff\xd9") + 2
+    return data[:split], data[split:]
+
+
 def gainmap_icc_size(path):
     """Size of the ICC profile attached to the gain map image, or 0."""
-    data = open(path, "rb").read()
-    gainmap = data[data.find(b"\xff\xd9") + 2:]
-    for marker, length, payload in jpeg_segments(gainmap):
+    for marker, length, payload in jpeg_segments(split_images(path)[1]):
         if marker == 0xE2 and payload.startswith(b"ICC_PROFILE"):
             return length
     return 0
@@ -261,6 +267,17 @@ def test_viewer_compatibility(scene, out_dir):
     result, path = export(scene, "BLENDER", out_dir, "compat")
     if not check("FINISHED" in result, f"export for compatibility check: {result}"):
         return
+
+    numbering = [
+        (payload[12], payload[13])
+        for marker, _length, payload in jpeg_segments(split_images(path)[0])
+        if marker == 0xE2 and payload.startswith(b"ICC_PROFILE\0")
+    ]
+    check(
+        numbering == [(i + 1, len(numbering)) for i in range(len(numbering))],
+        f"base image ICC segments are numbered from 1 (got {numbering}; Blender "
+        "5.3.0 writes 0 of 1, which macOS rejects)",
+    )
 
     icc = gainmap_icc_size(path)
     check(
