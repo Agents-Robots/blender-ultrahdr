@@ -79,7 +79,9 @@ fixed and add-ons cannot extend it.
 ## Seeing the result
 
 You need an HDR screen with HDR switched on, and a viewer that supports gain maps,
-such as Chrome. Everywhere else the file looks like a normal JPEG. Image editors
+such as Chrome on Windows or Google Photos on Android. Everywhere else the file
+looks like a normal JPEG. Chrome on Android may show only the normal version, even
+on an HDR screen: open the file in Google Photos to check it. Image editors
 and websites that re-save the picture usually drop the gain map.
 
 ## Troubleshooting
