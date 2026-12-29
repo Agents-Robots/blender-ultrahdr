@@ -38,8 +38,9 @@ HDR_VIEW_ITEMS = [
 # the HDR intent is PQ, libultrahdr tags the *gain map* with a 30 KB PQ monitor
 # ICC profile (PQ's curve has to be stored as a sampled LUT), which macOS
 # ImageIO rejects outright: Finder, Preview and Quick Look then refuse to open
-# the file at all. HLG's profile is a 944-byte parametric curve and opens fine
-# everywhere.
+# the file at all. The bundled encoder attaches no profile to the gain map, but an
+# ISO 21496-1-only ultrahdr_app set in the preferences does; its HLG profile is a
+# 944-byte parametric curve and opens fine everywhere.
 HDR_DISPLAY = "Rec.2100-HLG"
 
 # Displays that are *not* usable as the SDR base image.

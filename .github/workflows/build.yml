@@ -7,10 +7,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-env:
-  BLENDER_VERSION: "5.2.0"
-  BLENDER_SERIES: "5.2"
-
 # Read-only by default; the packaging job elevates itself just enough to publish
 # a release. Without this the release step 403s with "Resource not accessible by
 # integration", because GITHUB_TOKEN now defaults to read-only.
@@ -44,7 +40,7 @@ jobs:
             container: ""
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       # The manylinux images are deliberately minimal; everything else already
       # has cmake and a toolchain. Their default /usr/bin/python3 is the distro's
@@ -69,7 +65,7 @@ jobs:
         run: python3 tools/build_binaries.py --check-only
         shell: bash
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: bin-${{ matrix.name }}
           path: bin/${{ matrix.name }}/
@@ -77,19 +73,22 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------
-  # Collect every binary, run the add-on against a real Blender, and only
-  # then build the package.
+  # Collect every binary, run the add-on against each supported Blender, and
+  # only then build the package.
   # ---------------------------------------------------------------------
   package:
     name: Test and package
     needs: binaries
     runs-on: ubuntu-latest
+    env:
+      # The package is built with the last one.
+      BLENDER_VERSIONS: "5.2.0 5.3.0"
     permissions:
       contents: write        # create the release and upload the .zip to it
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           pattern: bin-*
           path: bin/
@@ -105,27 +104,34 @@ jobs:
           chmod +x bin/*/ultrahdr_app || true
           ls -laR bin/
 
-      - name: Install Blender ${{ env.BLENDER_VERSION }}
+      - name: Install Blender
         run: |
           set -eux
-          url="https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          # Into RUNNER_TEMP, never the workspace: the workspace is the
-          # extension source directory, and a 367 MB tarball sitting in it ends
-          # up inside the packaged .zip.
-          curl -fsSL "$url" -o "$RUNNER_TEMP/blender.tar.xz"
-          mkdir -p "$HOME/blender"
-          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/blender" --strip-components=1
-          echo "BLENDER=$HOME/blender/blender" >> "$GITHUB_ENV"
+          for version in $BLENDER_VERSIONS; do
+            url="https://download.blender.org/release/Blender${version%.*}/blender-${version}-linux-x64.tar.xz"
+            # Into RUNNER_TEMP, never the workspace: the workspace is the
+            # extension source directory, and a 367 MB tarball sitting in it ends
+            # up inside the packaged .zip.
+            curl -fsSL "$url" -o "$RUNNER_TEMP/blender.tar.xz"
+            mkdir -p "$HOME/blender-$version"
+            tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$HOME/blender-$version" --strip-components=1
+            rm "$RUNNER_TEMP/blender.tar.xz"
+          done
+          echo "BLENDER=$HOME/blender-$version/blender" >> "$GITHUB_ENV"
 
       - name: Headless smoke test
         run: |
-          "$BLENDER" --background --factory-startup --python tests/smoke_export.py
+          set -eu
+          for version in $BLENDER_VERSIONS; do
+            echo "=== Blender $version"
+            "$HOME/blender-$version/blender" --background --factory-startup --python tests/smoke_export.py
+          done
 
       - name: Build and validate the extension package
         run: |
           python3 tools/make_extension_zip.py --blender "$BLENDER" --require-binaries
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: extension
           path: dist/*.zip
@@ -133,6 +139,6 @@ jobs:
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
         with:
           files: dist/*.zip

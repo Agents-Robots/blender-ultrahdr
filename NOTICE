@@ -21,28 +21,60 @@ Pinned version: v2.0.1
 Copyright 2022 The Android Open Source Project
 
 Distributed under the terms of both the Apache License, Version 2.0 and the MIT
-license, at the recipient's option.
+license, at the recipient's option. See licenses/Apache-2.0.txt and
+licenses/libultrahdr-MIT.txt.
 
-    Apache-2.0: http://www.apache.org/licenses/LICENSE-2.0
-    MIT:        https://opensource.org/licenses/MIT
+This product includes Gain Map technology under license by Adobe.
 
 The bundled `ultrahdr_app` executable is built from libultrahdr's
 examples/ultrahdr_app.cpp with no source modifications.
 
+The following components are statically linked into it.
+
+--------------------------------------------------------------------------------
+image_io — part of the libultrahdr source tree (third_party/image_io)
+--------------------------------------------------------------------------------
+
+Copyright The Android Open Source Project and Google LLC. Apache License,
+Version 2.0; see licenses/Apache-2.0.txt.
+
+Includes modp_b64, Copyright (c) 2005, 2006 Nick Galbreath, under the BSD
+3-Clause license; see licenses/modp_b64-BSD-3-Clause.txt.
+
 --------------------------------------------------------------------------------
 libjpeg-turbo — https://github.com/libjpeg-turbo/libjpeg-turbo
+Version: 3.1.0, as pinned by libultrahdr
 --------------------------------------------------------------------------------
 
-Statically linked into `ultrahdr_app` by libultrahdr's -DUHDR_BUILD_DEPS=ON.
-
 Licensed under a combination of the IJG (Independent JPEG Group) License, the
-three-clause BSD License and the zlib License. See the upstream LICENSE.md.
+three-clause BSD License and the zlib License. See licenses/libjpeg-turbo.txt
+and licenses/libjpeg-turbo-README.ijg.txt.
+
+This software is based in part on the work of the Independent JPEG Group.
+
+--------------------------------------------------------------------------------
+GNU C Library and GCC runtime libraries — Linux binaries only
+--------------------------------------------------------------------------------
+
+The Linux binaries are fully static, so they contain parts of:
+
+  * glibc, https://www.gnu.org/software/libc/, under the GNU Lesser General
+    Public License, version 2.1 or later; see licenses/glibc-LGPL-2.1.txt.
+    Release builds use the unmodified glibc 2.28 package of AlmaLinux 8, whose
+    source is at https://repo.almalinux.org/vault/.
+  * libstdc++ and libgcc, https://gcc.gnu.org/, under the GNU General Public
+    License, version 3 or later, with the GCC Runtime Library Exception 3.1; see
+    LICENSE and licenses/GCC-runtime-exception-3.1.txt.
+
+To relink the binaries against another version of these libraries, run
+tools/build_binaries.py from this add-on's source repository on a system that has
+it. The script fetches the complete source of everything else.
 
 
 ================================================================================
 GPL compatibility
 ================================================================================
 
-Apache-2.0, MIT, BSD-3-Clause, IJG and zlib are all compatible with
-GPL-3.0-or-later. `ultrahdr_app` is invoked as a separate process via
+Apache-2.0, MIT, BSD-3-Clause, IJG, zlib and LGPL-2.1-or-later are all
+compatible with GPL-3.0-or-later. `ultrahdr_app` is invoked as a separate process via
 subprocess, not linked into Blender.

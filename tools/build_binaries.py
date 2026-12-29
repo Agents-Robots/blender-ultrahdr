@@ -496,10 +496,6 @@ def main() -> int:
         "--check-only", action="store_true",
         help="skip building and only verify the binary already in bin/",
     )
-    parser.add_argument(
-        "--keep-source", action="store_true",
-        help="reuse an existing checkout instead of failing on a tag mismatch",
-    )
     args = parser.parse_args()
 
     target = output_path()

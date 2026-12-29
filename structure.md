@@ -13,6 +13,7 @@ ops.py
 ui.py
 LICENSE
 NOTICE
+licenses/
 bin/
 ├── macos/
 │   └── ultrahdr_app          universal2 (arm64 + x86_64), ad-hoc signed

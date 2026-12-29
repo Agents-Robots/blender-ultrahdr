@@ -28,7 +28,8 @@ libultrahdr then only computes the gain map between them; it embeds the SDR JPEG
 without recompressing it, so the base image's entropy-coded scan survives
 unchanged (libultrahdr adds its own APP2 segments around it and drops Exif). The
 upshot: an SDR viewer shows exactly the pixels Blender would normally export,
-and the HDR rendition is exactly Blender's HDR view. Handing libultrahdr raw
+and the HDR rendition follows Blender's HDR view, limited to the colour gamut of
+the base image (see *Gain map metadata* below). Handing libultrahdr raw
 linear pixels instead — the obvious approach — makes it derive the SDR base with
 its own tone mapper, which looks nothing like your viewport.
 
@@ -47,8 +48,9 @@ It also matters for compatibility. With a PQ intent, libultrahdr tags the *gain
 map* with a ~30 KB PQ monitor ICC profile, because PQ's transfer curve has to be
 stored as a sampled LUT. macOS ImageIO rejects the file over it, so Finder,
 Preview and Quick Look refuse to open the image at all — while more forgiving
-decoders like Chrome show it fine, which makes the problem easy to miss. HLG's
-profile is a 944-byte parametric curve. `tests/smoke_export.py` guards against a
+decoders like Chrome show it fine, which makes the problem easy to miss. The
+bundled encoder attaches no profile to the gain map, but an ISO 21496-1-only
+`ultrahdr_app` does, and its HLG profile is a 944-byte parametric curve. `tests/smoke_export.py` guards against a
 regression here, and on macOS additionally checks the file with `sips`.
 
 ### Gain map metadata
@@ -104,10 +106,10 @@ Settings worth knowing:
   OCIO configuration. Only 1000-nit variants exist: HLG is a relative system
   normalised to a 1000-nit reference display.
 - **SDR Quality** — JPEG quality of the base image.
-- **Gain Map Quality** / **Gain Map Downsample** — the gain map is a second
+- **Gain Map: Quality** / **Downsample** — the gain map is a second
   JPEG inside the file. Downsampling it shrinks the output at the cost of
   highlight detail; `1` keeps it full resolution.
-- **Multi-Channel Gain Map** — a separate gain map per channel. Disable for a
+- **Gain Map: Multi-Channel** — a separate gain map per channel. Disable for a
   smaller, single-channel map.
 
 If your scene's display device is itself set to an HDR one, there is no SDR look
@@ -202,6 +204,7 @@ encoder.py              binary discovery, argv construction, subprocess
 ops.py                  the save dialog and the scripting operator
 ui.py                   Image menu entry and Render Properties panel
 bin/<platform>/         bundled ultrahdr_app
+licenses/               license texts of the bundled binaries' components
 tools/                  build and packaging scripts (excluded from the zip)
 tests/                  headless test (excluded from the zip)
 ```
@@ -214,4 +217,5 @@ down with it.
 
 Add-on source is GPL-3.0-or-later. The bundled binaries are built from
 libultrahdr (Apache-2.0 / MIT) and libjpeg-turbo (IJG / BSD-3-Clause / zlib),
-all GPL-compatible. See [NOTICE](NOTICE).
+all GPL-compatible. The Linux binaries also contain parts of glibc (LGPL) and the
+GCC runtime libraries. See [NOTICE](NOTICE) and [licenses/](licenses/).

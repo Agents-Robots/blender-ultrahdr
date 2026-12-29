@@ -436,6 +436,35 @@ def test_save_dialog(scene, out_dir):
         bpy.data.images.remove(image)
 
 
+def test_quarantine_removal():
+    """macOS's quarantine flag is looked up and cleared with its xattr tool."""
+    import types
+
+    encoder = addon.encoder
+    calls = []
+
+    def fake_run(argv, **_kwargs):
+        calls.append(argv)
+        return types.SimpleNamespace(returncode=fake_run.returncode)
+
+    saved = encoder.platform, encoder.subprocess
+    encoder.platform = types.SimpleNamespace(system=lambda: "Darwin")
+    encoder.subprocess = types.SimpleNamespace(run=fake_run)
+    try:
+        fake_run.returncode = 1
+        encoder._clear_quarantine("/x/bin/ultrahdr_app")
+        check([c[1] for c in calls] == ["-p"], "no flag: nothing is removed")
+        calls.clear()
+        fake_run.returncode = 0
+        encoder._clear_quarantine("/x/bin/ultrahdr_app")
+        check(
+            [c[1] for c in calls] == ["-p", "-dr"] and calls[-1][-1] == "/x/bin",
+            "flag present: removed from the binary's directory",
+        )
+    finally:
+        encoder.platform, encoder.subprocess = saved
+
+
 def main():
     encoder = addon.encoder
 
@@ -488,6 +517,9 @@ def main():
 
     print("\n== image loaded from disk ==")
     test_loaded_image(scene, out_dir)
+
+    print("\n== macOS quarantine ==")
+    test_quarantine_removal()
 
     print("\n== save dialog ==")
     test_save_dialog(scene, out_dir)

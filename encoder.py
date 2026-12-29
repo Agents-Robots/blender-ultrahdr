@@ -115,15 +115,16 @@ def _clear_quarantine(path):
     """
     if platform.system() != "Darwin":
         return
+    # Through the command line tool: Python has os.getxattr() on Linux only.
+    xattr = "/usr/bin/xattr"
     try:
-        if not hasattr(os, "getxattr"):
-            return
-        os.getxattr(path, "com.apple.quarantine")
-    except OSError:
-        return  # Attribute absent: nothing to do.
-    try:
+        probe = subprocess.run(
+            [xattr, "-p", "com.apple.quarantine", path], **_subprocess_kwargs()
+        )
+        if probe.returncode != 0:
+            return  # Attribute absent: nothing to do.
         subprocess.run(
-            ["xattr", "-dr", "com.apple.quarantine", os.path.dirname(path)],
+            [xattr, "-dr", "com.apple.quarantine", os.path.dirname(path)],
             **_subprocess_kwargs(),
         )
     except OSError:
