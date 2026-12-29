@@ -58,7 +58,7 @@ CMAKE_COMMON = [
     # (Android 14 and earlier) only understand the XMP one and show an ISO-only
     # file as plain SDR. XMP is off by default upstream because
     # it makes libultrahdr merge the per-channel gain ranges into one and compute
-    # the gain map in the base image's gamut; see "Gain map metadata" in README.md.
+    # the gain map in the base image's gamut; see docs/how-it-works.md.
     "-DUHDR_WRITE_ISO=ON",
     "-DUHDR_WRITE_XMP=ON",
     # Default is 8192, which would reject large stills.

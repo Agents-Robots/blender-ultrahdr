@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UltraHDR JPEG Export for Blender</title>
+<meta name="description" content="A free Blender extension that saves renders as Ultra HDR JPEGs: ordinary .jpg files that look normal everywhere and light up on HDR screens. For macOS, Windows and Linux.">
+<link rel="canonical" href="https://agents-robots.github.io/blender-ultrahdr/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="UltraHDR JPEG Export for Blender">
+<meta property="og:description" content="Save renders as JPEGs that look normal everywhere and light up on HDR screens.">
+<meta property="og:url" content="https://agents-robots.github.io/blender-ultrahdr/">
+<meta property="og:image" content="https://agents-robots.github.io/blender-ultrahdr/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#192747">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23192747'/%3E%3Crect x='9' y='7' width='14' height='18' rx='4' fill='%23ff9d66'/%3E%3Crect x='10' y='5' width='12' height='3' rx='1' fill='%230c1022'/%3E%3Crect x='10' y='24' width='12' height='3' rx='1' fill='%230c1022'/%3E%3C/svg%3E">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header>
+  <a class="word" href="#main">UltraHDR for Blender</a>
+  <nav aria-label="Sections">
+    <a href="#examples">Examples</a>
+    <a href="#use">How to use it</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/Agents-Robots/blender-ultrahdr">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="wrap">
+    <h1>Blender renders that light up on HDR screens</h1>
+    <div>
+      <p>A free Blender extension that saves your render as an Ultra HDR JPEG. It is an ordinary .jpg that looks normal everywhere, and highlights go brighter than white where the screen can show it.</p>
+      <p class="actions"><a class="button" href="https://github.com/Agents-Robots/blender-ultrahdr/releases/download/v1.1.0/ultrahdr_jpeg_export-1.1.0.zip">Download for Blender</a> <span>Version 1.1.0 for macOS, Windows and Linux</span></p>
+    </div>
+  </div>
+  <img src="img/lanterns.jpg" width="1920" height="1080" alt="Glowing paper lanterns floating on a lake and rising into the sky at dusk, with dark hills behind.">
+  <p class="wrap screen" id="screen">This picture is an Ultra HDR JPEG saved with the extension. On an HDR screen, the lanterns glow.</p>
+</section>
+
+<section class="wrap" id="difference">
+  <h2>What the extra range holds</h2>
+  <p class="lead">Both pictures below are darkened by the same amount, so any screen can show the difference. In the normal JPEG, there was no room above white, so the lanterns turn grey. The Ultra HDR file kept their light and color.</p>
+  <figure class="compare" id="compare">
+    <img src="img/compare-hdr.jpg" width="1920" height="1080" loading="lazy" alt="Darkened Ultra HDR version: the lanterns still glow orange and yellow.">
+    <img class="over" src="img/compare-sdr.jpg" width="1920" height="1080" loading="lazy" alt="Darkened normal JPEG: the lanterns are a flat grey.">
+    <span class="tag left">Normal JPEG</span><span class="tag right">Ultra HDR</span>
+    <input type="range" id="split" min="0" max="100" value="50" aria-label="Move the line between the normal JPEG and the Ultra HDR version">
+  </figure>
+</section>
+
+<section class="wrap" id="examples">
+  <h2>Examples</h2>
+  <p class="lead">Rendered in Cycles and saved with the extension. Switch between the Ultra HDR file, the same picture as a normal JPEG, and a map of what HDR adds: the lighter the area, the brighter it gets. <span id="note">On a screen without HDR, the first two look the same.</span></p>
+  <div class="examples">
+    <figure data-name="neon">
+      <img src="img/neon.jpg" width="1920" height="1080" loading="lazy" alt="A neon sign spelling HDR in pink, blue and orange on a brick wall.">
+      <figcaption><b>Neon sign.</b> Light sources are far brighter than the wall they light.</figcaption>
+    </figure>
+    <figure data-name="spheres">
+      <img src="img/spheres.jpg" width="1920" height="1080" loading="lazy" alt="Chrome, gold, glass and painted spheres in low sunlight.">
+      <figcaption><b>Metal and glass.</b> The sunlit floor and the reflections get brighter. Shadows and midtones stay as they were.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap" id="use">
+  <h2>How to use it</h2>
+  <ol class="steps">
+    <li><h3>Install</h3><p><a href="#download">Download the zip</a> and don't unpack it. In Blender, open <b>Edit &gt; Preferences &gt; Add-ons</b>, click the arrow at the top right, choose <b>Install from Disk</b> and pick the zip.</p></li>
+    <li><h3>Render or open an image</h3><p>Press <b>F12</b>, or open a picture in the Image Editor. Existing .exr renders work too, with no need to render again.</p></li>
+    <li><h3>Save as UltraHDR</h3><p>Choose <b>Image &gt; Save as UltraHDR</b>, pick a folder and a name, and save. The default settings match Blender's AgX look.</p></li>
+  </ol>
+  <div class="shots">
+    <figure><img src="img/menu.jpg" width="860" height="640" loading="lazy" alt="Blender's Image menu with Save as UltraHDR as the last entry."><figcaption>The command is at the end of the Image menu.</figcaption></figure>
+    <figure><img src="img/dialog.jpg" width="1180" height="700" loading="lazy" alt="Blender's file browser with the UltraHDR settings on the right."><figcaption>The file browser shows the settings on the right.</figcaption></figure>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Settings</h3>
+      <dl>
+        <dt>Mode</dt><dd>Blender Graded uses your own look for both versions. Auto (Linear) leaves the normal version to the encoder, and it won't match your viewport.</dd>
+        <dt>HDR View</dt><dd>The look of the HDR version: AgX, ACES 1.3, ACES 2.0, Standard, or one from your own color configuration.</dd>
+        <dt>SDR Quality</dt><dd>JPEG quality of the normal picture.</dd>
+        <dt>Gain Map</dt><dd>Quality, size and color channels of the HDR data. Lower them for smaller files.</dd>
+      </dl>
+    </div>
+    <div>
+      <h3>From a script</h3>
+      <pre><code>import bpy
+
+bpy.ops.render.render()
+bpy.ops.uhdr.save_as(
+    filepath="/tmp/shot.jpg",
+    image_name="Render Result",
+)</code></pre>
+      <p>This works without the Blender window too, for example on a render server. An existing file is overwritten without asking.</p>
+      <p><a href="https://github.com/Agents-Robots/blender-ultrahdr/blob/main/docs/guide.md">Full guide and troubleshooting</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="see">
+  <h2>Where you can see the HDR</h2>
+  <p class="lead">You need an HDR screen with HDR switched on, and a program that reads gain maps. Everything else shows the normal picture. Websites and editors that save the file again often remove the HDR part.</p>
+  <ul class="checks">
+    <li><b>Chrome on Windows 11</b> Shows HDR, checked on an HDR screen.</li>
+    <li><b>macOS 27</b> Apple's image decoder reads the file as HDR.</li>
+    <li><b>Android 14 and earlier</b> The files carry the older metadata these versions need. Not tested on a phone yet.</li>
+  </ul>
+</section>
+
+<section class="download" id="download">
+  <div class="wrap">
+    <h2>Download</h2>
+    <p class="lead">One file for all three systems. Requires Blender 5.0 or newer. Everything it needs is included.</p>
+    <p class="actions"><a class="button" href="https://github.com/Agents-Robots/blender-ultrahdr/releases/download/v1.1.0/ultrahdr_jpeg_export-1.1.0.zip">Download ultrahdr_jpeg_export-1.1.0.zip</a> <span>4.4 MB</span></p>
+    <ul class="systems">
+      <li><b>macOS</b> Apple silicon and Intel</li>
+      <li><b>Windows</b> 64-bit (x64)</li>
+      <li><b>Linux</b> x64 and arm64</li>
+    </ul>
+    <p class="fine">SHA-256 <code>482d416589508531253cf38884e1bd883fb52517397f8e5b4f20818d6df70974</code></p>
+    <p class="fine"><a href="https://github.com/Agents-Robots/blender-ultrahdr/releases">All versions and release notes</a></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Free software under the <a href="https://github.com/Agents-Robots/blender-ultrahdr/blob/main/LICENSE">GPL 3.0 or later</a>. <a href="https://github.com/Agents-Robots/blender-ultrahdr">Source code</a> and <a href="https://github.com/Agents-Robots/blender-ultrahdr/issues">problem reports</a> are on GitHub.</p>
+    <p>The encoder is built from <a href="https://github.com/google/libultrahdr">libultrahdr</a> and libjpeg-turbo. This product includes Gain Map technology under license by Adobe. Not affiliated with the Blender Foundation.</p>
+  </div>
+</footer>
+</body>
+</html>
