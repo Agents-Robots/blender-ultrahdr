@@ -54,6 +54,12 @@ the gain map is computed in the base image's gamut rather than in Rec.2100, and
 its three channels share one value range. HDR colours outside the base gamut are
 clipped to it; set the scene's display to `Display P3` for a wider base.
 
+The shared range is limited to between half and eight times the SDR value. The
+gain map has 256 steps for the whole range, and without a limit a few extreme
+pixels could stretch it over 20 stops, which made highlights and saturated
+colours less accurate. *Auto (Linear)* is not limited, because its highlights can
+be up to 49 times SDR white.
+
 This is compiled into the bundled binary (`-DUHDR_WRITE_XMP=ON`, off by default
 upstream). An `ultrahdr_app` of your own, set in the add-on preferences, writes
 whatever it was built for.

@@ -343,6 +343,27 @@ def check_dual_metadata(path):
         )
 
 
+def check_gainmap_range(path):
+    """The gain map's range must stay limited, or its 8-bit steps become coarse.
+
+    The scene's emitter and black areas exceed the limits, so an unlimited encode
+    fails this. The HDR headroom must still be Blender's 1000 nit peak.
+    """
+    iso = iso_gainmap_metadata(split_images(path)[1])
+    if not check(iso is not None, "gain map carries ISO 21496-1 metadata"):
+        return
+    low, high = min(iso["GainMapMin"]), max(iso["GainMapMax"])
+    check(
+        low >= np.log2(addon.encoder.MIN_CONTENT_BOOST) - 1e-3
+        and high <= np.log2(addon.encoder.MAX_CONTENT_BOOST) + 1e-3,
+        f"gain map range is limited ({low:g} to {high:g} stops)",
+    )
+    check(
+        abs(iso["HDRCapacityMax"] - np.log2(1000 / 203)) < 0.01,
+        f"HDR headroom is {iso['HDRCapacityMax']:g} stops",
+    )
+
+
 def test_viewer_compatibility(scene, out_dir):
     """The exported file must be readable by strict decoders, not just Chrome.
 
@@ -498,6 +519,7 @@ def main():
         check(code == 0, f"probe exit code {code}")
         check("boost" in probe.lower(), "file carries gain map metadata")
         print("    " + probe.replace("\n", "\n    "))
+        check_gainmap_range(path)
 
     print("\n== Auto (linear) mode ==")
     result, path = export(scene, "AUTO", out_dir, "auto_mode")

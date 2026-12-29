@@ -184,6 +184,15 @@ def self_test(binary):
     return False, output.strip()[:400] or f"exit code {proc.returncode}, no output"
 
 
+# Limits of the gain map for Blender-graded exports, as HDR / SDR ratios. The map's
+# 8-bit steps are spread over the range found in the image, so without limits a few
+# extreme pixels cost the whole image precision. Blender's HLG views peak at 1000 of
+# 203 nits, about 4.9 times SDR white; the maximum leaves room for saturated colours,
+# whose single channels go higher.
+MIN_CONTENT_BOOST = 0.5
+MAX_CONTENT_BOOST = 8.0
+
+
 def build_encode_argv(
     binary,
     output_path,
@@ -219,7 +228,10 @@ def build_encode_argv(
         "-R", str(hdr_range),
     ]
     if sdr_jpeg_path:
-        argv += ["-i", sdr_jpeg_path, "-c", str(sdr_gamut)]
+        argv += [
+            "-i", sdr_jpeg_path, "-c", str(sdr_gamut),
+            "-k", str(MIN_CONTENT_BOOST), "-K", str(MAX_CONTENT_BOOST),
+        ]
     else:
         # Only meaningful when libultrahdr encodes the base image itself.
         argv += ["-q", str(sdr_quality), "-c", str(sdr_gamut)]
