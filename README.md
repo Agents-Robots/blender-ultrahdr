@@ -44,6 +44,8 @@ Files carry the gain map metadata as ISO 21496-1 and as XMP (Android Ultra HDR v
 | Chrome on Windows 11, HDR screen | Shows HDR |
 | macOS 27 system decoder | Reads the image and its gain map as HDR |
 | Viewers without gain map support | Show the normal JPEG |
+| Google Photos on Android 17, HDR tablet | Shows HDR |
+| Chrome 159 on the same tablet | Shows the normal JPEG, also for Ultra HDR photos from other sources |
 | Android 14 and earlier | Should work through the XMP form, not tested |
 
 ## Documentation
