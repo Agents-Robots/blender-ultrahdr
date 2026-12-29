@@ -9,6 +9,7 @@ non-zero on any failure, so CI can gate on it.
 """
 
 import os
+import re
 import sys
 import tempfile
 import traceback
@@ -255,6 +256,93 @@ def gainmap_icc_size(path):
     return 0
 
 
+def xmp_packet(jpeg):
+    """The XMP packet of a JPEG as text, or an empty string."""
+    prefix = b"http://ns.adobe.com/xap/1.0/\0"
+    for marker, _length, payload in jpeg_segments(jpeg):
+        if marker == 0xE1 and payload.startswith(prefix):
+            return payload[len(prefix):].decode("utf-8")
+    return ""
+
+
+def iso_gainmap_metadata(jpeg):
+    """ISO 21496-1 metadata of a gain map JPEG, under the hdrgm: names.
+
+    Returns None without a metadata block. Every value but the headrooms is a
+    list with one entry per signalled channel (1 or 3).
+    """
+    prefix = b"urn:iso:std:iso:ts:21496:-1\0"
+    for marker, _length, payload in jpeg_segments(jpeg):
+        if marker == 0xE2 and payload.startswith(prefix):
+            break
+    else:
+        return None
+
+    body = payload[len(prefix):]
+    flags = body[4]                           # after two uint16 versions
+    pos = 5
+    common = None
+
+    def read(signed=False):
+        nonlocal pos
+        value = int.from_bytes(body[pos:pos + 4], "big", signed=signed)
+        pos += 4
+        return value
+
+    def fraction(signed=False):
+        numerator = read(signed)
+        return numerator / (common if common is not None else read())
+
+    if flags & 0x08:
+        common = read()
+    out = {"HDRCapacityMin": fraction(), "HDRCapacityMax": fraction()}
+    fields = (("GainMapMin", True), ("GainMapMax", True), ("Gamma", False),
+              ("OffsetSDR", True), ("OffsetHDR", True))
+    for name, _signed in fields:
+        out[name] = []
+    for _channel in range(3 if flags & 0x80 else 1):
+        for name, signed in fields:
+            out[name].append(fraction(signed))
+    out["base_color_space"] = bool(flags & 0x40)
+    return out
+
+
+def check_dual_metadata(path):
+    """The gain map must be described in both XMP and ISO 21496-1, identically.
+
+    XMP is all that readers older than ISO 21496-1 understand; without it they
+    show the file as SDR. It cannot say that the gain map is in the HDR image's
+    gamut, so the ISO block must declare the base gamut for the two to agree.
+    """
+    primary, gainmap = split_images(path)
+
+    directory = xmp_packet(primary)
+    check('hdrgm:Version="1.0"' in directory, "primary image XMP has hdrgm:Version")
+    length = re.search(r'Item:Length="(\d+)"', directory)
+    check(
+        length is not None and int(length.group(1)) == len(gainmap),
+        f"XMP directory gives the gain map's real length ({len(gainmap)} bytes)",
+    )
+
+    xmp = dict(re.findall(r'hdrgm:(\w+)="([^"]*)"', xmp_packet(gainmap)))
+    iso = iso_gainmap_metadata(gainmap)
+    if not check(bool(xmp), "gain map carries XMP metadata"):
+        return
+    if not check(iso is not None, "gain map carries ISO 21496-1 metadata"):
+        return
+
+    check(xmp.get("BaseRenditionIsHDR") == "False", "XMP marks the base image as SDR")
+    check(iso.pop("base_color_space"), "ISO metadata puts the gain map in the base gamut")
+    for name, expected in iso.items():
+        values = expected if isinstance(expected, list) else [expected]
+        got = float(xmp.get(name, "nan"))
+        check(
+            all(abs(got - value) < 1e-3 for value in values),
+            f"{name} agrees between XMP ({got:g}) and ISO "
+            f"({', '.join(f'{value:g}' for value in values)})",
+        )
+
+
 def test_viewer_compatibility(scene, out_dir):
     """The exported file must be readable by strict decoders, not just Chrome.
 
@@ -281,10 +369,11 @@ def test_viewer_compatibility(scene, out_dir):
 
     icc = gainmap_icc_size(path)
     check(
-        0 < icc < 4096,
-        f"gain map ICC profile is {icc} bytes (must stay small; a PQ profile "
+        icc < 4096,
+        f"gain map ICC profile is {icc} bytes (none, or small; a PQ profile "
         "would be ~30 KB and macOS would reject the file)",
     )
+    check_dual_metadata(path)
 
     if sys.platform == "darwin":
         import subprocess
@@ -388,6 +477,7 @@ def main():
         code, probe = encoder.probe(binary, path)
         check(code == 0, f"probe exit code {code}")
         check("boost" in probe.lower(), "file carries gain map metadata")
+        check_dual_metadata(path)
 
     print("\n== pixel plumbing ==")
     test_pixel_orientation(scene, out_dir)

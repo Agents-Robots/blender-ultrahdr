@@ -51,6 +51,23 @@ decoders like Chrome show it fine, which makes the problem easy to miss. HLG's
 profile is a 944-byte parametric curve. `tests/smoke_export.py` guards against a
 regression here, and on macOS additionally checks the file with `sips`.
 
+### Gain map metadata
+
+The gain map is described twice, with the same values: as ISO 21496-1, and as
+XMP (the `hdrgm:` namespace of Adobe Gain Map and Android Ultra HDR v1). Readers
+that predate ISO 21496-1, such as Android 14 and earlier, understand only the XMP
+form and would otherwise show SDR. (libultrahdr's own decoder is no such reader:
+1.1.1 and 1.2.0 fail on any file with a current ISO 21496-1 block.)
+
+XMP cannot express everything ISO 21496-1 can, so carrying both has a small cost:
+the gain map is computed in the base image's gamut rather than in Rec.2100, and
+its three channels share one value range. HDR colours outside the base gamut are
+clipped to it; set the scene's display to `Display P3` for a wider base.
+
+This is compiled into the bundled binary (`-DUHDR_WRITE_XMP=ON`, off by default
+upstream). An `ultrahdr_app` of your own, set in the add-on preferences, writes
+whatever it was built for.
+
 ## Installing
 
 Grab `ultrahdr_jpeg_export-*.zip` from the releases page, then in Blender:

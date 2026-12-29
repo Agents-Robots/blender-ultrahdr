@@ -54,7 +54,13 @@ CMAKE_COMMON = [
     # We only ever write .jpg, so drop the HEIF/AVIF container support that is
     # on by default. Saves pulling in and linking libheif entirely.
     "-DUHDR_ENABLE_HEIF=OFF",
+    # Write the gain map metadata in both forms. Readers that predate ISO 21496-1
+    # (Android 14 and earlier) only understand the XMP one and show an ISO-only
+    # file as plain SDR. XMP is off by default upstream because
+    # it makes libultrahdr merge the per-channel gain ranges into one and compute
+    # the gain map in the base image's gamut; see "Gain map metadata" in README.md.
     "-DUHDR_WRITE_ISO=ON",
+    "-DUHDR_WRITE_XMP=ON",
     # Default is 8192, which would reject large stills.
     "-DUHDR_MAX_DIMENSION=16384",
 ]
@@ -426,7 +432,7 @@ def smoke_test(binary: Path) -> None:
         raw = tmp_path / "hdr.raw"
         jpeg = tmp_path / "out.jpg"
 
-        # A horizontal PQ ramp, packed RGBA1010102 exactly as the add-on does.
+        # A horizontal HLG ramp, packed RGBA1010102 exactly as the add-on does.
         with raw.open("wb") as handle:
             for _ in range(height):
                 row = bytearray()
@@ -439,7 +445,7 @@ def smoke_test(binary: Path) -> None:
         run([
             str(binary), "-m", "0",
             "-p", str(raw), "-w", str(width), "-h", str(height),
-            "-a", "5", "-t", "2", "-C", "2", "-R", "1",
+            "-a", "5", "-t", "1", "-C", "2", "-R", "1",
             "-q", "90", "-Q", "90", "-z", str(jpeg),
         ])
         if not jpeg.is_file() or jpeg.stat().st_size == 0:
@@ -448,6 +454,22 @@ def smoke_test(binary: Path) -> None:
         probe = capture([str(binary), "-m", "1", "-j", str(jpeg), "-P"])
         if "boost" not in probe.lower():
             raise BuildError(f"encoded file has no gain map metadata:\n{probe}")
+
+        # The probe prefers ISO 21496-1 and would not notice the XMP missing.
+        data = jpeg.read_bytes()
+        for name, needle in (
+            ("ISO 21496-1", b"urn:iso:std:iso:ts:21496:-1\0"),
+            ("XMP", b"hdrgm:GainMapMax="),
+        ):
+            if needle not in data:
+                raise BuildError(f"encoded file has no {name} gain map metadata")
+
+        if platform.system() == "Darwin":
+            # ImageIO is stricter than most decoders, and this is the only place
+            # CI runs on macOS.
+            sips = capture(["sips", "-g", "pixelWidth", str(jpeg)])
+            if f"pixelWidth: {width}" not in sips:
+                raise BuildError(f"macOS ImageIO cannot read the file:\n{sips}")
         log("smoke test passed: encoded and probed a gain map")
 
 
