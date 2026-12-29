@@ -32,6 +32,8 @@ paths_exclude_pattern = [
   "*.tar.*",
   "build/",
   "dist/",
+  "docs/",
+  "site/",
   "tools/",
   "tests/",
   "*.md",
