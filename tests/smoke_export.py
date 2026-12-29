@@ -356,6 +356,17 @@ def test_viewer_compatibility(scene, out_dir):
     if not check("FINISHED" in result, f"export for compatibility check: {result}"):
         return
 
+    numbering = [
+        (payload[12], payload[13])
+        for marker, _length, payload in jpeg_segments(split_images(path)[0])
+        if marker == 0xE2 and payload.startswith(b"ICC_PROFILE\0")
+    ]
+    check(
+        numbering == [(i + 1, len(numbering)) for i in range(len(numbering))],
+        f"base image ICC segments are numbered from 1 (got {numbering}; Blender "
+        "5.3.0 writes 0 of 1, which macOS rejects)",
+    )
+
     icc = gainmap_icc_size(path)
     check(
         icc < 4096,
@@ -394,6 +405,35 @@ def test_loaded_image(scene, out_dir):
         check(os.path.isfile(path), "output file exists")
     finally:
         bpy.data.images.remove(loaded)
+
+
+def test_save_dialog(scene, out_dir):
+    """The operator behind Image > Save as UltraHDR, as the file browser runs it."""
+    ops = addon.ops
+
+    target = os.path.join(out_dir, "dialog", "shot.jpg")
+    result = bpy.ops.uhdr.save_as(filepath=target, image_name="Render Result")
+    check("FINISHED" in result, f"saves to the chosen path: {result}")
+    check(os.path.isfile(target), "output file exists, in a new directory")
+
+    for name, expected in (
+        ("a.jpg", "a.jpg"), ("a.JPEG", "a.JPEG"), ("a.png", "a.jpg"),
+        ("a", "a.jpg"), ("shot.0001", "shot.0001.jpg"),
+    ):
+        got = ops.with_jpg_extension(name)
+        check(got == expected, f"file name {name} is saved as {got}")
+
+    source = os.path.join(out_dir, "photo.jpg")
+    image = bpy.data.images.new("Photo", 8, 8)
+    try:
+        image.filepath = source
+        name = ops.default_file_name(bpy.context, image)
+        check(name == "photo_ultrahdr.jpg",
+              f"suggested name does not overwrite the source image (got {name})")
+        check(ops.default_directory(bpy.context, image) == out_dir,
+              "dialog opens in the source image's directory")
+    finally:
+        bpy.data.images.remove(image)
 
 
 def main():
@@ -448,6 +488,9 @@ def main():
 
     print("\n== image loaded from disk ==")
     test_loaded_image(scene, out_dir)
+
+    print("\n== save dialog ==")
+    test_save_dialog(scene, out_dir)
 
     print("\n== scene on an HDR display (regression) ==")
     test_hdr_scene_display(scene, out_dir)
